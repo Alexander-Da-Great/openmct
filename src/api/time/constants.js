@@ -15,8 +15,10 @@ export const TIME_CONTEXT_EVENTS = {
 
 export const REALTIME_MODE_KEY = 'realtime';
 export const FIXED_MODE_KEY = 'fixed';
+export const PLAYBACK_MODE_KEY = 'playback';
 
 export const MODES = {
   [FIXED_MODE_KEY]: FIXED_MODE_KEY,
-  [REALTIME_MODE_KEY]: REALTIME_MODE_KEY
+  [REALTIME_MODE_KEY]: REALTIME_MODE_KEY,
+  [PLAYBACK_MODE_KEY]: PLAYBACK_MODE_KEY
 };

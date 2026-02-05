@@ -21,7 +21,6 @@
         class="c-conductor__mode-select"
         title="Sets the Time Conductor's clock."
       />
-      <!-- TODO: Time system and history must work even with ITC later -->
       <ConductorTimeSystem
         v-if="!isIndependent"
         class="c-conductor__time-system-select"
@@ -29,7 +28,8 @@
       />
     </div>
     <ConductorInputsFixed v-if="isFixedTimeMode" @dismiss-inputs-fixed="dismiss" />
-    <ConductorInputsRealtime v-else @dismiss-inputs-realtime="dismiss" />
+    <ConductorInputsRealtime v-else-if="isRealTimeMode" @dismiss-inputs-realtime="dismiss" />
+    <ConductorInputsPlayback v-else-if="timeMode === 'playback'" @dismiss-inputs-fixed="dismiss" />
   </div>
 </template>
 
@@ -38,6 +38,7 @@ import { ref } from 'vue';
 
 import ConductorClock from './ConductorClock.vue';
 import ConductorInputsFixed from './ConductorInputsFixed.vue';
+import ConductorInputsPlayback from './ConductorInputsPlayback.vue';
 import ConductorInputsRealtime from './ConductorInputsRealtime.vue';
 import ConductorMode from './ConductorMode.vue';
 import ConductorTimeSystem from './ConductorTimeSystem.vue';
@@ -52,9 +53,10 @@ export default {
     IndependentClock,
     ConductorTimeSystem,
     ConductorInputsFixed,
-    ConductorInputsRealtime
+    ConductorInputsRealtime,
+    ConductorInputsPlayback
   },
-  inject: ['openmct', 'isFixedTimeMode'],
+  inject: ['openmct', 'isFixedTimeMode', 'isRealTimeMode', 'timeMode'],
   props: {
     positionX: {
       type: Number,
@@ -98,7 +100,11 @@ export default {
     },
     popupClasses() {
       const value = this.bottom ? 'c-tc-input-popup--bottom ' : '';
-      const mode = this.isFixedTimeMode ? 'fixed-mode' : 'realtime-mode';
+
+      // Ensure Playback mode uses 'fixed-mode' styling for the layout
+      const mode =
+        this.isFixedTimeMode || this.timeMode === 'playback' ? 'fixed-mode' : 'realtime-mode';
+
       const independentClass = this.isIndependent ? 'itc-popout ' : '';
 
       return `${independentClass}${value}c-tc-input-popup--${mode}`;

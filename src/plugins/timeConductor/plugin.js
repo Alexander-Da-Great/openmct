@@ -24,6 +24,7 @@ import { markRaw } from 'vue';
 
 import { FIXED_MODE_KEY, REALTIME_MODE_KEY } from '../../api/time/constants.js';
 import Conductor from './ConductorComponent.vue';
+import PlaybackClock from '../playbackClock/PlaybackClock.js';
 
 function isTruthy(a) {
   return Boolean(a);
@@ -122,6 +123,7 @@ function mountComponent(openmct, configuration) {
  */
 export default function (config) {
   return function install(openmct) {
+    openmct.time.addClock(new PlaybackClock(openmct));
     let configResult = hasRequiredOptions(config) || validateConfiguration(config, openmct);
     throwIfError(configResult);
 

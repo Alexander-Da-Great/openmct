@@ -32,7 +32,9 @@
     }
 
     /************************************ FIXED MODE STYLING */
-    &.is-fixed-mode {
+    &.is-fixed-mode,
+    &.is-playback-mode {
+        
         .c-conductor-axis {
             &__zoom-indicator {
                 border: 1px solid transparent;
@@ -69,6 +71,8 @@
             .c-conductor-axis {
                 @include cursorGrab();
                 background-color: $timeConductorActivePanBg;
+                display: flex;
+                flex: 1 1 auto;
                 transition: $transIn;
 
                 svg text {
@@ -798,5 +802,21 @@
     }
     .pr-time-input-start-date, .pr-time-input-end-date{
         width: max-content;
+    }
+}
+
+/* Reset the Playback layout to mirror Fixed exactly */
+.is-fixed-mode {
+    .c-conductor__ticks {
+        display: block !important;
+        flex: 1 1 auto !important;
+        height: 18px; /* Standard Open MCT axis height */
+        position: relative;
+    }
+    
+    /* Ensure the labels in the bottom left are visible */
+    .c-compact-tc__setting-value {
+        display: flex !important;
+        flex: 0 0 auto !important;
     }
 }

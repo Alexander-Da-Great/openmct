@@ -1,24 +1,3 @@
-<!--
- Open MCT, Copyright (c) 2014-2024, United States Government
- as represented by the Administrator of the National Aeronautics and Space
- Administration. All rights reserved.
-
- Open MCT is licensed under the Apache License, Version 2.0 (the
- "License"); you may not use this file except in compliance with the License.
- You may obtain a copy of the License at
- http://www.apache.org/licenses/LICENSE-2.0.
-
- Unless required by applicable law or agreed to in writing, software
- distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
- WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
- License for the specific language governing permissions and limitations
- under the License.
-
- Open MCT includes source code licensed under additional open source
- licenses. See the Open Source Licenses file (LICENSES.md) included with
- this source code distribution or the Licensing information page available
- at runtime from the About dialog for additional information.
--->
 <template>
   <div
     ref="axisHolder"
@@ -27,6 +6,8 @@
     @mousedown="dragStart($event)"
   >
     <div class="c-conductor-axis__zoom-indicator" :style="zoomStyle"></div>
+
+    <div v-if="currentTick" class="c-conductor-axis__seeker" :style="seekerStyle"></div>
   </div>
 </template>
 
@@ -45,7 +26,7 @@ const PIXELS_PER_TICK = 100;
 const PIXELS_PER_TICK_WIDE = 200;
 
 export default {
-  inject: ['openmct', 'isFixedTimeMode'],
+  inject: ['openmct', 'isFixedTimeMode', 'timeMode'],
   props: {
     viewBounds: {
       type: Object,
@@ -76,7 +57,8 @@ export default {
       dragStartX: undefined,
       dragX: undefined,
       zoomStyle: {},
-      rect: null
+      rect: null,
+      currentTick: undefined // Track the time position for the needle
     };
   },
   computed: {
@@ -84,7 +66,18 @@ export default {
       return !this.inPanMode;
     },
     left() {
-      return this.rect.left;
+      return this.rect ? this.rect.left : 0;
+    },
+    seekerStyle() {
+      if (!this.currentTick || !this.xScale) {
+        return { display: 'none' };
+      }
+      // Calculate X position based on the current D3 scale
+      const x = this.xScale(new Date(this.currentTick));
+      return {
+        transform: `translateX(${x}px)`,
+        display: 'block'
+      };
     },
     panBounds() {
       const bounds = this.openmct.time.getBounds();
@@ -140,42 +133,58 @@ export default {
     this.setAxisDimensions();
     this.setScale();
 
-    //Respond to changes in conductor
+    // Respond to changes in conductor
     this.openmct.time.on(TIME_CONTEXT_EVENTS.timeSystemChanged, this.setViewFromTimeSystem);
+    const activeClock = this.openmct.time.getClock();
+    if (activeClock) {
+      this.currentTick = activeClock.currentValue();
+    }
+
+    // Listen for the tick event emitted by your PlaybackClock
+    this.openmct.time.on(TIME_CONTEXT_EVENTS.tick, this.updateSeeker);
   },
   beforeUnmount() {
-    // Remove the listeners in case the component is unmounted while dragging
+    // Cleanup listeners
+    this.openmct.time.off(TIME_CONTEXT_EVENTS.tick, this.updateSeeker);
+    this.openmct.time.off(TIME_CONTEXT_EVENTS.timeSystemChanged, this.setViewFromTimeSystem);
     document.removeEventListener('mousemove', this.drag);
     document.removeEventListener('mouseup', this.dragEnd);
   },
   methods: {
+    updateSeeker(timestamp) {
+      // Use performance.now logic or just set the tick
+      this.currentTick = timestamp;
+      // Trigger a re-render of the D3 scale if it hasn't happened
+      this.$forceUpdate();
+    },
     setAxisDimensions() {
       this.rect = this.axisHolder.getBoundingClientRect();
       this.width = this.axisHolder.clientWidth;
     },
     setScale() {
-      if (!this.width) {
+      if (!this.width || !this.axisHolder) {
         return;
       }
 
-      let timeSystem = this.openmct.time.getTimeSystem();
+      // Initialize xScale if it doesn't exist
+      if (!this.xScale) {
+        let timeSystem = this.openmct.time.getTimeSystem();
+        this.xScale = timeSystem.isUTCBased ? scaleUtc() : scaleLinear();
+      }
 
-      if (timeSystem.isUTCBased) {
+      // FORCE the domain to the current view bounds
+      if (this.openmct.time.getTimeSystem().isUTCBased) {
         this.xScale.domain([new Date(this.viewBounds.start), new Date(this.viewBounds.end)]);
       } else {
         this.xScale.domain([this.viewBounds.start, this.viewBounds.end]);
       }
 
-      this.xAxis.scale(this.xScale);
-
       this.xScale.range([PADDING, this.width - PADDING * 2]);
-      this.axisElement.call(this.xAxis);
 
-      if (this.width > 1800) {
-        this.xAxis.ticks(this.width / PIXELS_PER_TICK_WIDE);
-      } else {
-        this.xAxis.ticks(this.width / PIXELS_PER_TICK);
-      }
+      // Update the visual axis
+      this.xAxis.scale(this.xScale);
+      this.xAxis.tickFormat(utcMultiTimeFormat);
+      this.axisElement.call(this.xAxis);
 
       this.msPerPixel = (this.viewBounds.end - this.viewBounds.start) / this.width;
     },
@@ -194,7 +203,8 @@ export default {
       this.setScale();
     },
     dragStart($event) {
-      if (this.isFixedTimeMode) {
+      // Allow dragging if in Fixed mode OR our custom Playback mode
+      if (this.isFixedTimeMode || this.timeMode === 'playback') {
         this.dragStartX = $event.clientX;
 
         if (this.altPressed) {
@@ -295,7 +305,7 @@ export default {
       return parseInt(bounds.start + offset, 10);
     },
     resize() {
-      if (this.axisHolder.clientWidth !== this.width) {
+      if (this.axisHolder && this.axisHolder.clientWidth !== this.width) {
         this.setAxisDimensions();
         this.setScale();
       }
@@ -303,3 +313,30 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+/* Visual representation of the seeker needle */
+.c-conductor-axis__seeker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #ff0000;
+  z-index: 10;
+  pointer-events: none; /* Let clicks pass through to the axis for dragging */
+  transition: transform 0.1s linear;
+}
+
+/* The circular head of the needle */
+.c-conductor-axis__seeker:after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 10px;
+  height: 10px;
+  background: #ff0000;
+  border-radius: 50%;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.5);
+}
+</style>

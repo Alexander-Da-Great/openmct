@@ -26,20 +26,24 @@
     :class="[
       { 'is-zooming': isZooming },
       { 'is-panning': isPanning },
-      { 'alt-pressed': altPressed },
-      isFixedTimeMode ? 'is-fixed-mode' : 'is-realtime-mode'
+      /* FORCE: If it's playback, treat it exactly like fixed for CSS purposes */
+      isFixedTimeMode || timeMode === 'playback' ? 'is-fixed-mode' : 'is-realtime-mode'
     ]"
   >
     <ConductorModeIcon class="c-conductor__mode-icon" />
+
     <div class="c-compact-tc__setting-value u-fade-truncate">
       <ConductorMode :read-only="true" />
       <ConductorClock :read-only="true" />
       <ConductorTimeSystem :read-only="true" />
     </div>
+
     <ConductorInputsFixed v-if="isFixedTimeMode" :read-only="true" />
-    <ConductorInputsRealtime v-else :read-only="true" />
+    <ConductorInputsRealtime v-else-if="isRealTimeMode" :read-only="true" />
+    <ConductorInputsPlayback v-else-if="timeMode === 'playback'" :read-only="true" />
+
     <ConductorAxis
-      v-if="isFixedTimeMode"
+      v-if="isFixedTimeMode || timeMode === 'playback'"
       class="c-conductor__ticks"
       :view-bounds="viewBounds"
       :alt-pressed="altPressed"
@@ -48,6 +52,7 @@
       @pan-axis="pan"
       @zoom-axis="zoom"
     />
+
     <ConductorHistory
       class="c-conductor__history-select"
       title="Select and apply previously entered time intervals."
@@ -71,6 +76,7 @@ import ConductorAxis from './ConductorAxis.vue';
 import ConductorClock from './ConductorClock.vue';
 import ConductorHistory from './ConductorHistory.vue';
 import ConductorInputsFixed from './ConductorInputsFixed.vue';
+import ConductorInputsPlayback from './ConductorInputsPlayback.vue';
 import ConductorInputsRealtime from './ConductorInputsRealtime.vue';
 import ConductorMode from './ConductorMode.vue';
 import ConductorModeIcon from './ConductorModeIcon.vue';
@@ -86,6 +92,7 @@ export default {
     ConductorMode,
     ConductorHistory,
     ConductorInputsRealtime,
+    ConductorInputsPlayback,
     ConductorInputsFixed,
     ConductorAxis,
     ConductorModeIcon,
@@ -139,6 +146,8 @@ export default {
       openmct,
       timeSystemFormatter,
       isFixedTimeMode,
+      isRealTimeMode,
+      timeMode,
       bounds
     };
   },

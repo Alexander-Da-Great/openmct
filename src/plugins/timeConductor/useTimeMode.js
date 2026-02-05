@@ -24,6 +24,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
 import {
   FIXED_MODE_KEY,
+  PLAYBACK_MODE_KEY,
   REALTIME_MODE_KEY,
   TIME_CONTEXT_EVENTS
 } from '../../api/time/constants.js';
@@ -74,7 +75,7 @@ export function useTimeMode(openmct, timeContext, independentTimeOptions, useInd
   }
 
   function getAllModeMetadata() {
-    return [FIXED_MODE_KEY, REALTIME_MODE_KEY].map(getModeMetadata);
+    return [FIXED_MODE_KEY, REALTIME_MODE_KEY, PLAYBACK_MODE_KEY].map(getModeMetadata);
   }
 
   function getModeMetadata(key) {
@@ -95,11 +96,28 @@ export function useTimeMode(openmct, timeContext, independentTimeOptions, useInd
       onItemClicked: () => setTimeMode(key)
     };
 
-    return key === FIXED_MODE_KEY ? fixedModeMetadata : realTimeModeMetadata;
+    const playbackModeMetadata = {
+      key: 'playback',
+      name: 'Playback',
+      description: 'Review historical data with seeker controls.',
+      cssClass: 'icon-play', // Use play icon instead of clock icon
+      onItemClicked: () => setTimeMode(key)
+    };
+    if (key === FIXED_MODE_KEY) {
+      return fixedModeMetadata;
+    }
+    if (key === REALTIME_MODE_KEY) {
+      return realTimeModeMetadata;
+    }
+    return playbackModeMetadata; // Return playback for anything else
   }
 
   function setTimeMode(_timeMode) {
-    if (useIndependentTime?.value === true) {
+    if (_timeMode === 'playback') {
+      // FORCE: Switch to our custom clock and clear any offsets
+      timeContext.value.setClock('playback.clock');
+      timeContext.value.setMode('playback');
+    } else if (useIndependentTime?.value === true) {
       const boundsOrOffsets =
         _timeMode === FIXED_MODE_KEY
           ? independentTimeOptions.value.fixedOffsets

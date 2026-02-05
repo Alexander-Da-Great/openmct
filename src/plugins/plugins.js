@@ -70,6 +70,7 @@ import PlanLayout from './plan/plugin.js';
 import PlotPlugin from './plot/plugin.js';
 import ReloadAction from './reloadAction/plugin.js';
 import RemoteClock from './remoteClock/plugin.js';
+import PlaybackClock from './playbackClock/plugin.js';
 import StaticRootPlugin from './staticRootPlugin/plugin.js';
 import SummaryWidget from './summaryWidget/plugin.js';
 import Tabs from './tabs/plugin.js';
@@ -108,6 +109,7 @@ plugins.example.ExampleStaleness = ExampleStaleness;
 plugins.UTCTimeSystem = UTCTimeSystem;
 plugins.LocalTimeSystem = LocalTimeSystem;
 plugins.RemoteClock = RemoteClock;
+plugins.PlaybackClock = PlaybackClock;
 
 plugins.MyItems = MyItems;
 
